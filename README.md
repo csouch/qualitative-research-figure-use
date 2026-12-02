@@ -10,8 +10,6 @@ How often do qualitative research papers use figures at all, and does that diffe
 
 ## Results
 
-![Figure use results](figures/results.png)
-
 *Real results from 120 coded papers (2020–2022). These correspond to Figures 1A and 1C in the paper.*
 
 - **Over half of the papers had no figures.**
