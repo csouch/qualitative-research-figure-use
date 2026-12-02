@@ -1,0 +1,117 @@
+---
+title: "Why Do Some Qualitative Research Papers Have No Figures?"
+author: "Christina Ouch"
+output:
+  html_document:
+    toc: true
+    toc_float: true
+    code_folding: hide
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE, warning = FALSE, message = FALSE)
+library(dplyr)
+library(tidyr)
+library(ggplot2)
+library(readr)
+```
+
+## About
+
+This is my section of **QUIVR**, a team research project at the University of Washington Bothell. We reviewed 120 papers (2020–2022) from three qualitative research journals and coded each one for its visualizations and its epistemological stance. The full study was published at the [ACM CHI 2026 Data Literacy Workshop](https://arxiv.org/abs/2603.27849).
+
+My question: **how often do these papers use figures at all, and does that differ by epistemology** (how the researchers believe knowledge is created)?
+
+- **Objectivism:** knowledge is discovered externally
+- **Constructivism:** knowledge is built through social interaction
+- **Subjectivism:** knowledge comes from individual experience
+
+> **Data note:** The team's coded dataset isn't public. This notebook runs on a **synthetic sample** with the same columns, so the code can be run, but the charts it produces are *not* the real results. The real results are in the README and the paper.
+
+## 1. Load the data
+
+Each row is one paper: how many figures it has, plus a `1` in the column for its epistemology (blank otherwise).
+
+```{r load}
+papers <- read_csv("data/sample_coded_papers_SYNTHETIC.csv")
+# Real analysis: read_csv("data/coded_papers.csv")  (not included)
+
+glimpse(papers)
+```
+
+## 2. Group papers by how many figures they use
+
+Exact counts (0, 1, 2, 3...) are too fine-grained to compare, so I group papers into four buckets.
+
+```{r categorize}
+figure_levels <- c("No Figures", "1-2 Figures", "3-4 Figures", "5+ Figures")
+
+papers <- papers %>%
+  filter(!is.na(`Number of Figures`)) %>%
+  mutate(
+    figure_category = case_when(
+      `Number of Figures` == 0 ~ "No Figures",
+      `Number of Figures` <= 2 ~ "1-2 Figures",
+      `Number of Figures` <= 4 ~ "3-4 Figures",
+      TRUE                     ~ "5+ Figures"
+    ),
+    figure_category = factor(figure_category, levels = figure_levels)
+  )
+
+papers %>% count(figure_category)
+```
+
+## 3. How common are figures?
+
+```{r figure_use, fig.width=8, fig.height=4}
+papers %>%
+  count(figure_category) %>%
+  ggplot(aes(x = figure_category, y = n)) +
+  geom_col(fill = "steelblue") +
+  geom_text(aes(label = n), vjust = -0.4) +
+  labs(title = "Papers by Number of Figures", x = NULL, y = "Number of papers") +
+  theme_minimal(base_size = 13)
+```
+
+## 4. Does figure use differ by epistemology?
+
+The epistemology columns are "wide" (one column per stance). To compare the stances side by side, I reshape them "long", so each paper gets one row with its stance. Then I calculate **percentages within each stance**. Raw counts would be misleading here, because constructivist papers are much more common than the others.
+
+```{r epistemology}
+epistemology <- papers %>%
+  pivot_longer(
+    cols = c(Objectivism, Constructivism, Subjectivism),
+    names_to = "epistemology",
+    values_to = "coded"
+  ) %>%
+  filter(coded == 1) %>%
+  count(epistemology, figure_category) %>%
+  group_by(epistemology) %>%
+  mutate(pct = n / sum(n)) %>%
+  ungroup()
+
+epistemology
+```
+
+```{r epistemology_plot, fig.width=8, fig.height=6}
+ggplot(epistemology, aes(x = figure_category, y = pct, fill = epistemology)) +
+  geom_col() +
+  facet_grid(epistemology ~ .) +
+  scale_y_continuous(labels = scales::percent) +
+  scale_fill_brewer(palette = "Set2") +
+  labs(title = "Figure Use by Epistemology", x = NULL, y = "Share of papers") +
+  theme_minimal(base_size = 13) +
+  theme(legend.position = "none")
+```
+
+## 5. Findings (from the real data, as published)
+
+- **Over half of the papers had no figures.** About 25 had 1–2, and fewer than 15 had more.
+- **Constructivist papers used figures the most:** more than 12% had 5 or more.
+- **Over 60% of objectivist and subjectivist papers had no figures.**
+- A chi-squared test across the full study found visualization *type* was likely independent of epistemology (p = 0.93), possibly because of the small sample.
+
+## Limitations
+
+- Each paper was coded by one team member. Agreement between coders was high for counting figures (ICC = 0.96) but only moderate for epistemology (ICC = 0.63).
+- 120 papers from three journals is a small sample, especially for subjectivist papers.
